@@ -73,3 +73,24 @@ def test_duplicate_prefers_page_of_the_torrents_season():
         out = IndexerServiceAsync._dedupe_by_info_hash(list(order))
         assert len(out) == 2
         assert [t for t in out if t['info_hash'] == h][0] is season
+
+
+def test_multi_season_page_episodes_take_their_seasons_year():
+    from api.indexer_service import _align_season_years
+    s3_page = 'https://r/dark-matter-3-temporada-torrent/'
+    range_page = 'https://r/dark-matter-1-ate-3-temporada-imax/'
+    torrents = [
+        {'title': 'Dark.Matter.S03E01.2017.WEB-DL.720p [Brazilian] [Eng]', 'details': s3_page},
+        {'title': 'Dark.Matter.S03E07.2015.WEB-DL.720P [Brazilian] [Eng]', 'details': range_page},
+        {'title': 'Dark.Matter.S01E01.2015.WEB-DL.720P [Brazilian]', 'details': range_page},
+        {'title': 'Other.Show.S03E07.2015.720p', 'details': range_page},
+        {'title': 'Dark.Matter.2015.WEB-DL.720P', 'details': range_page},
+    ]
+    _align_season_years(torrents)
+    assert [t['title'] for t in torrents] == [
+        'Dark.Matter.S03E01.2017.WEB-DL.720p [Brazilian] [Eng]',
+        'Dark.Matter.S03E07.2017.WEB-DL.720P [Brazilian] [Eng]',
+        'Dark.Matter.S01E01.2015.WEB-DL.720P [Brazilian]',
+        'Other.Show.S03E07.2015.720p',
+        'Dark.Matter.2015.WEB-DL.720P',
+    ]

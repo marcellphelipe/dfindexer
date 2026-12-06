@@ -182,6 +182,43 @@ def _duplicate_preference(torrent: Dict) -> Tuple:
     return (0 if matches_page else 1, details)
 
 
+_SEASON_YEAR_TITLE_RE = re.compile(
+    r'^(?P<name>.+?)\.S(?P<season>\d{1,3})(?P<rest>(?:E\d{1,3}(?:-\d{1,3})*)?)\.(?P<year>(?:19|20)\d{2})(?=\.|\s|$)',
+    re.IGNORECASE,
+)
+
+
+def _page_matches_title_season(torrent: Dict) -> bool:
+    return _duplicate_preference(torrent)[0] == 0
+
+
+def _align_season_years(torrents: List[Dict]) -> None:
+    """Give episodes from multi-season pages the year of their own season.
+
+    A page covering several seasons ("1 até 3 temporadas", "completa") carries
+    the premiere year, so its season-3 episodes came out as 2015. When the same
+    results include a page dedicated to that season, its year is the season's
+    year; episodes of that series and season from other pages take it too.
+    """
+    season_year: Dict[Tuple[str, int], str] = {}
+    for torrent in torrents:
+        match = _SEASON_YEAR_TITLE_RE.match(str(torrent.get('title') or ''))
+        if match and _page_matches_title_season(torrent):
+            key = (match.group('name').lower(), int(match.group('season')))
+            season_year.setdefault(key, match.group('year'))
+
+    if not season_year:
+        return
+    for torrent in torrents:
+        title = str(torrent.get('title') or '')
+        match = _SEASON_YEAR_TITLE_RE.match(title)
+        if not match or _page_matches_title_season(torrent):
+            continue
+        year = season_year.get((match.group('name').lower(), int(match.group('season'))))
+        if year and year != match.group('year'):
+            torrent['title'] = title[:match.start('year')] + year + title[match.end('year'):]
+
+
 class IndexerServiceAsync:
     def __init__(self):
         self.enricher = TorrentEnricherAsync()
@@ -306,6 +343,7 @@ class IndexerServiceAsync:
 
             self.processor.sanitize_torrents(enriched_torrents)
             self.processor.remove_internal_fields(enriched_torrents)
+            _align_season_years(enriched_torrents)
             self.processor.sort_by_date(enriched_torrents)
 
             return enriched_torrents, filter_stats
