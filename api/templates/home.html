@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DF Indexer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --primary: #2f80ff; --primary-soft: rgba(47,128,255,.16); --glow: rgba(47,128,255,.45);
+    --bg: #05070d; --card: #0b1220; --text: #d5e4ff; --heading: #f2f7ff;
+    --muted: #7f96be; --line: rgba(80,140,255,.32); --ok: #3ddc97; --warn: #ffb547;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: Rajdhani, "Segoe UI", sans-serif; font-size: 18px; line-height: 1.5;
+    background:
+      radial-gradient(900px 420px at 8% -10%, rgba(47,128,255,.22), transparent 60%),
+      radial-gradient(700px 380px at 100% 0%, rgba(20,70,180,.2), transparent 55%),
+      var(--bg);
+    color: var(--text); min-height: 100vh;
+  }
+  a { color: var(--primary); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 48px 24px 64px; }
+  h1, h2, h3 { font-family: "Chakra Petch", sans-serif; color: var(--heading); line-height: 1.2; }
+  .hero { display: flex; gap: 28px; align-items: center; flex-wrap: wrap; margin-bottom: 40px; }
+  .logo { width: 88px; height: 88px; flex: none; }
+  .hero h1 { font-size: 44px; letter-spacing: .5px; }
+  .hero p { color: var(--muted); font-size: 20px; max-width: 640px; }
+  .stats { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 16px; }
+  .pill {
+    border: 1px solid var(--line); background: var(--primary-soft); border-radius: 999px;
+    padding: 4px 14px; font-weight: 600; font-size: 16px;
+  }
+  .pill .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); margin-right: 6px; box-shadow: 0 0 8px var(--ok); }
+  .actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 22px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; border-radius: 10px;
+    font-family: "Chakra Petch", sans-serif; font-weight: 600; font-size: 16px;
+    border: 1px solid var(--line); color: var(--heading); background: var(--card);
+  }
+  .btn.primary { background: var(--primary); border-color: var(--primary); box-shadow: 0 0 24px var(--glow); }
+  .btn:hover { text-decoration: none; filter: brightness(1.12); }
+  section { margin-top: 44px; }
+  section > h2 { font-size: 26px; margin-bottom: 6px; }
+  section > p.lead { color: var(--muted); margin-bottom: 18px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px 24px; }
+  ol.steps { list-style: none; counter-reset: s; display: grid; gap: 14px; }
+  ol.steps li { counter-increment: s; position: relative; padding-left: 52px; }
+  ol.steps li::before {
+    content: counter(s); position: absolute; left: 0; top: 0; width: 34px; height: 34px; border-radius: 50%;
+    display: grid; place-items: center; font-family: "Chakra Petch", sans-serif; font-weight: 700;
+    background: var(--primary-soft); border: 1px solid var(--line); color: var(--heading);
+  }
+  ol.steps strong { color: var(--heading); }
+  code, .code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px;
+    background: #060a13; border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; color: #9cc3ff;
+  }
+  .copy { display: flex; gap: 8px; align-items: center; margin-top: 6px; flex-wrap: wrap; }
+  .copy .code { padding: 6px 10px; }
+  .copy button {
+    font: 600 14px "Chakra Petch", sans-serif; color: var(--heading); background: var(--primary-soft);
+    border: 1px solid var(--line); border-radius: 6px; padding: 5px 12px; cursor: pointer;
+  }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+  .site h3 { font-size: 19px; }
+  .site .id { color: var(--muted); font-size: 15px; }
+  .site .tag { display: inline-block; margin-top: 8px; font-size: 13px; font-weight: 700; color: var(--warn); border: 1px solid rgba(255,181,71,.4); border-radius: 6px; padding: 0 8px; }
+  .site a.try { display: inline-block; margin-top: 8px; font-size: 15px; font-weight: 600; }
+  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+  .cols h3 { font-size: 19px; margin-bottom: 8px; }
+  .cols ul { padding-left: 18px; }
+  .cols li { margin: 4px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 16px; }
+  td { padding: 8px 6px; border-top: 1px solid rgba(80,140,255,.15); vertical-align: top; }
+  tr:first-child td { border-top: 0; }
+  td:first-child { white-space: nowrap; }
+  footer { margin-top: 56px; color: var(--muted); font-size: 15px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <svg class="logo" viewBox="0 0 96 96" aria-hidden="true">
+      <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f95ff"/><stop offset="1" stop-color="#1a4fd4"/></linearGradient></defs>
+      <rect width="96" height="96" rx="22" fill="url(#g)"/>
+      <circle cx="42" cy="42" r="19" fill="none" stroke="#fff" stroke-width="7"/>
+      <path d="M56 56 L74 74" stroke="#fff" stroke-width="9" stroke-linecap="round"/>
+      <path d="M34 42 h16 M42 34 v16" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".85"/>
+    </svg>
+    <div>
+      <h1>DF Indexer</h1>
+      <p>Indexador de torrents brasileiros (dublados e legendados) que entrega resultados no formato Torznab para o Prowlarr, Sonarr e Radarr.</p>
+      <div class="stats">
+        <span class="pill"><span class="dot"></span>Online</span>
+        <span class="pill">{{ scrapers|length }} sites</span>
+        <span class="pill">{{ indexed_count }} torrents em cache</span>
+      </div>
+      <div class="actions">
+        <a class="btn primary" href="/prowlarr.yml">⬇ Baixar definição do Prowlarr</a>
+        <a class="btn" href="/api">🔎 Testar uma busca</a>
+        <a class="btn" href="/?format=json">{ } Status em JSON</a>
+      </div>
+    </div>
+  </header>
+
+  <section>
+    <h2>Como usar com o Prowlarr</h2>
+    <p class="lead">Leva uns 2 minutos. Você só precisa fazer isto uma vez.</p>
+    <div class="card">
+      <ol class="steps">
+        <li><strong>Baixe a definição</strong> pelo botão acima. Ela já vem com o endereço deste servidor:
+          <div class="copy"><span class="code" id="base">{{ base_url }}</span><button data-copy="base">Copiar</button></div>
+        </li>
+        <li><strong>Coloque o arquivo no Prowlarr</strong>, na pasta <code>Definitions/Custom/</code> dentro da configuração dele. Crie a pasta <code>Custom</code> se ela não existir.</li>
+        <li><strong>Reinicie o Prowlarr.</strong></li>
+        <li><strong>Adicione o indexador:</strong> em <em>Indexers → +</em>, procure por <strong>DF Indexer</strong>. Confira se a <em>Base URL</em> é o endereço acima e escolha um site no campo <em>Scraper</em>.</li>
+        <li><strong>Quer mais sites?</strong> Clone o indexador e troque o <em>Scraper</em>. Crie um por site da lista abaixo.</li>
+        <li><strong>Sincronize com Sonarr e Radarr</strong> em <em>Settings → Apps</em> no Prowlarr. Pronto: as buscas de episódios e filmes já passam pelo DF Indexer.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section>
+    <h2>Sites disponíveis</h2>
+    <p class="lead">Cada site vira um indexador no Prowlarr. Os marcados com FlareSolverr precisam dele para passar pelo Cloudflare.</p>
+    <div class="grid">
+      {% for s in scrapers %}
+      <div class="card site">
+        <h3>{{ s.name }}</h3>
+        <div class="id">scraper: <code>{{ s.id }}</code></div>
+        {% if s.flaresolverr %}<span class="tag">FlareSolverr</span>{% endif %}
+        <div><a class="try" href="/indexers/{{ s.id }}?q=dark%20matter" target="_blank">Testar busca →</a></div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section>
+    <h2>Dicas</h2>
+    <div class="cols">
+      <div class="card">
+        <h3>Primeira busca mais lenta</h3>
+        <ul>
+          <li>Na primeira vez que uma série é buscada, o indexador abre as páginas dos sites e os metadados dos torrents. Isso pode levar de 15 a 60 segundos.</li>
+          <li>Depois disso os resultados ficam em cache no Redis, e as buscas seguintes são instantâneas.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Séries</h3>
+        <ul>
+          <li>Buscas por temporada aceitam o ano de qualquer temporada, então <em>Série 2024 S02</em> encontra páginas de 2025.</li>
+          <li>Pacotes de temporada e episódios soltos aparecem juntos. O Sonarr escolhe o que precisar.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>API</h2>
+    <div class="card">
+      <table>
+        <tr><td><code>GET /indexers/&lt;site&gt;?q=…</code></td><td>Busca em um site. Também aceita <code>season</code>, <code>ep</code> e <code>page</code>.</td></tr>
+        <tr><td><code>GET /indexer?q=…</code></td><td>Busca no site padrão.</td></tr>
+        <tr><td><code>GET /api</code></td><td>Página de busca manual.</td></tr>
+        <tr><td><code>GET /prowlarr.yml</code></td><td>Definição do Prowlarr já com este endereço.</td></tr>
+        <tr><td><code>GET /health</code></td><td>Verificação de saúde.</td></tr>
+        <tr><td><code>GET /?format=json</code></td><td>Status, sites e contagem do cache em JSON.</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <footer>DF Indexer · <span id="host">{{ base_url }}</span></footer>
+</div>
+<script>
+  document.querySelectorAll('[data-copy]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var t = document.getElementById(b.dataset.copy).textContent;
+      var done = function () { b.textContent = 'Copiado!'; setTimeout(function () { b.textContent = 'Copiar'; }, 1500); };
+      if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(t).then(done); }
+      else { var r = document.createRange(); r.selectNodeContents(document.getElementById(b.dataset.copy)); var s = getSelection(); s.removeAllRanges(); s.addRange(r); document.execCommand('copy'); s.removeAllRanges(); done(); }
+    });
+  });
+</script>
+</body>
+</html>

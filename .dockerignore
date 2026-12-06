@@ -35,3 +35,4 @@ ENV/
 # Redis / Prowlarr data locais
 redis_data/
 prowlarr/
+!docker/prowlarr.yml

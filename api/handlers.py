@@ -9,6 +9,7 @@ import time
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
+import os
 from flask import Flask, Request, jsonify, make_response, render_template, request
 
 from api.indexer_service import (
@@ -246,9 +247,50 @@ _indexer_service = IndexerServiceAsync()
 def health_handler():
     return jsonify({'status': 'ok'}), 200
 
+def _wants_html() -> bool:
+    if request.args.get('format') == 'json':
+        return False
+    best = request.accept_mimetypes.best_match(['application/json', 'text/html'])
+    return best == 'text/html' and request.accept_mimetypes['text/html'] > request.accept_mimetypes['application/json']
+
+def _base_url() -> str:
+    return request.host_url.rstrip('/') + '/'
+
+def prowlarr_definition_handler():
+    path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'docker', 'prowlarr.yml')
+    try:
+        with open(path, encoding='utf-8') as f:
+            content = f.read()
+    except OSError:
+        return jsonify({'error': 'Definition not found'}), 404
+    content = content.replace('http://localhost:7006/', _base_url())
+    response = make_response(content)
+    response.headers['Content-Type'] = 'text/yaml; charset=utf-8'
+    response.headers['Content-Disposition'] = 'attachment; filename="dfindexer.yml"'
+    return response
+
 def index_handler():
     scraper_info = get_scraper_info()
     indexed_count = get_indexed_torrents_count()
+
+    if _wants_html():
+        scrapers = [
+            {
+                'id': scraper_type,
+                'name': meta.get('display_name') or scraper_type,
+                'url': meta.get('default_url') or '',
+                'flaresolverr': bool(meta.get('use_flaresolverr_default')),
+            }
+            for scraper_type, meta in scraper_info['types_info'].items()
+        ]
+        response = make_response(render_template(
+            'home.html',
+            base_url=_base_url(),
+            scrapers=scrapers,
+            indexed_count=indexed_count,
+        ))
+        response.headers['Cache-Control'] = 'no-cache'
+        return response
 
     endpoints = {
         '/indexer': {
@@ -519,6 +561,7 @@ def register_routes(app: Flask):
     app.add_url_rule('/health', 'health', health_handler, methods=['GET'])
     app.add_url_rule('/indexer', 'indexer', lambda: indexer_handler(None), methods=['GET'])
     app.add_url_rule('/indexers/<site_name>', 'indexer_by_site', indexer_handler, methods=['GET'])
+    app.add_url_rule('/prowlarr.yml', 'prowlarr_definition', prowlarr_definition_handler, methods=['GET'])
     app.add_url_rule('/api', 'search_page', search_page_handler, methods=['GET'])
 
 def search_page_handler():
