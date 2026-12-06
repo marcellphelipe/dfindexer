@@ -400,7 +400,12 @@ class RedeScraper(BaseScraper):
         specs_root = doc.select_one(SITE.seletores["especificacoes"])
         imdb = extract_imdb_from_soup(doc, content_div=specs_root)
         
-        from core.torrent_builder import build_torrents_from_magnets
+        from core.torrent_builder import build_torrents_from_magnets, prefetch_metadata
+
+        # Magnets are built one at a time below (each has its own audio label),
+        # so warm their metadata together first.
+        if not self._skip_metadata:
+            prefetch_metadata([m for m, _label in magnets_with_labels], self.SCRAPER_TYPE)
         legenda_suffix = f' Legenda: {legenda}' if legenda else ''
         torrents: List[Dict] = []
         for idx, (magnet_link, label) in enumerate(magnets_with_labels):

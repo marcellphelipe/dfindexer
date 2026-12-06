@@ -232,6 +232,42 @@ def build_torrent_from_magnet(
     return torrent
 
 
+def prefetch_metadata(magnet_links: List[str], scraper_type: str = '') -> None:
+    """Warm the metadata cache for a page's magnets in parallel.
+
+    Building a torrent may look up its metadata (audio tags, names). Done one
+    magnet at a time, a page with dozens of magnets waits on each lookup in turn.
+    The lookups are cached (failures too), so the sequential build that follows
+    reads them from cache.
+    """
+    hashes: List[str] = []
+    seen = set()
+    for link in magnet_links or []:
+        try:
+            info_hash = MagnetParser.parse(link)['info_hash']
+        except Exception:
+            continue
+        if info_hash and info_hash.lower() not in seen:
+            seen.add(info_hash.lower())
+            hashes.append(info_hash)
+    if len(hashes) < 2:
+        return
+
+    from concurrent.futures import ThreadPoolExecutor
+    from app.config import Config
+    from magnet.metadata import fetch_metadata_from_itorrents
+
+    def fetch(info_hash: str) -> None:
+        try:
+            fetch_metadata_from_itorrents(info_hash, scraper_name=scraper_type or None)
+        except Exception as e:
+            logger.debug("Metadata prefetch failed for %s: %s", info_hash, e)
+
+    workers = max(1, min(len(hashes), Config.MAGNET_BUILD_WORKERS))
+    with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="meta-prefetch") as pool:
+        list(pool.map(fetch, hashes))
+
+
 def build_torrents_from_magnets(
     *,
     magnet_links: List[str],
@@ -254,6 +290,9 @@ def build_torrents_from_magnets(
     original_title_fallbacks: Optional[List[str]] = None,
     imdb_default: str = '',
 ) -> List[Dict]:
+    if not skip_metadata:
+        prefetch_metadata(magnet_links, scraper_type)
+
     torrents: List[Dict] = []
     for idx, magnet_link in enumerate(magnet_links):
         try:
