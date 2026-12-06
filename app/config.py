@@ -96,6 +96,7 @@ class Config:
     EMPTY_QUERY_MAX_LINKS: int = _env_int('EMPTY_QUERY_MAX_LINKS', 16, minimum=0)
 
     TRACKER_MAX_WORKERS: int = _env_int('TRACKER_MAX_WORKERS', 30, minimum=1)
+    TRACKER_DEAD_TTL: int = _env_duration('TRACKER_DEAD_TTL', '10m', minimum=0)
     METADATA_MAX_CONCURRENT: int = _env_int('METADATA_MAX_CONCURRENT', 128, minimum=1)
     MAGNET_BUILD_WORKERS: int = _env_int('MAGNET_BUILD_WORKERS', 16, minimum=1)
     FLARESOLVERR_MAX_SESSIONS: int = _env_int('FLARESOLVERR_MAX_SESSIONS', 15, minimum=1)

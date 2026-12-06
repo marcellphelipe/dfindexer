@@ -10,7 +10,7 @@ from .service import TrackerService
 _tracker_service = TrackerService(
     redis_client=get_redis_client(),
     scrape_timeout=1.5,
-    scrape_retries=3,
+    scrape_retries=1,
     max_trackers=10,
     cache_ttl=24 * 3600,
 )

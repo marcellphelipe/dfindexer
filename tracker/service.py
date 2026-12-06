@@ -285,6 +285,34 @@ _logged_sources = {}
 _logged_sources_lock = threading.Lock()
 _LOG_COOLDOWN = 60
 
+# Trackers that failed slowly (a timeout, not a quick refusal) are skipped for a
+# while. One dead tracker costs seconds per info_hash, tried one after another,
+# so a few dead ones in a list stall a whole search batch.
+_DEAD_TRACKER_MIN_ELAPSED = 1.0
+_dead_trackers: Dict[str, float] = {}
+_dead_trackers_lock = threading.Lock()
+
+
+def _tracker_is_dead(tracker: str) -> bool:
+    with _dead_trackers_lock:
+        until = _dead_trackers.get(tracker)
+        if until is None:
+            return False
+        if until <= time.monotonic():
+            _dead_trackers.pop(tracker, None)
+            return False
+        return True
+
+
+def _note_tracker_result(tracker: str, result, elapsed: float) -> None:
+    ttl = getattr(Config, 'TRACKER_DEAD_TTL', 0) or 0
+    with _dead_trackers_lock:
+        if result is not None:
+            _dead_trackers.pop(tracker, None)
+        elif ttl > 0 and elapsed >= _DEAD_TRACKER_MIN_ELAPSED:
+            if tracker not in _dead_trackers:
+                logger.debug("Tracker %s sem resposta em %.1fs; ignorado por %ss", tracker, elapsed, ttl)
+            _dead_trackers[tracker] = time.monotonic() + ttl
 
 
 _CIRCUIT_BREAKER_KEY = circuit_tracker_key()
@@ -763,19 +791,29 @@ class TrackerService:
     def _scrape_single_http_tracker(
         self, tracker: str, info_hash_bytes: bytes
     ) -> Optional[Tuple[int, int]]:
-        try:
-            return self._http_scraper.scrape(tracker, info_hash_bytes)
-        except Exception:
+        if _tracker_is_dead(tracker):
             return None
+        started = time.monotonic()
+        try:
+            result = self._http_scraper.scrape(tracker, info_hash_bytes)
+        except Exception:
+            result = None
+        _note_tracker_result(tracker, result, time.monotonic() - started)
+        return result
 
     def _scrape_single_tracker(
         self, tracker: str, info_hash_bytes: bytes, info_hash: str
     ) -> Optional[Tuple[int, int]]:
+        if _tracker_is_dead(tracker):
+            return None
+        started = time.monotonic()
         try:
             leechers, seeders = self._udp_scraper.scrape(tracker, info_hash_bytes)
-            return leechers, seeders
         except Exception:
+            _note_tracker_result(tracker, None, time.monotonic() - started)
             return None
+        _note_tracker_result(tracker, (leechers, seeders), time.monotonic() - started)
+        return leechers, seeders
 
     def _cache_key(self, info_hash: str) -> str:
         return tracker_key(info_hash)
