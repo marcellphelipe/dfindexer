@@ -663,6 +663,40 @@ def extract_query_year(query: str) -> Optional[str]:
     return None
 
 
+_ORDINAL_PT = (
+    r'primeira|segunda|terceira|quarta|quinta|sexta|s[eé]tima|oitava|nona|d[eé]cima'
+)
+_SEASON_DESCRIPTOR_RE = re.compile(
+    r'(?i)(?<!\w)(?:'
+    r'(?:\d{1,2}\s*[ªº°]?\s*(?:a|at[eé]|e|-)\s*)?\d{1,2}\s*[ªºa°]?\s*temporadas?'
+    r'|(?:' + _ORDINAL_PT + r')\s+temporada'
+    r'|temporadas?\s+\d{1,2}'
+    r'|temporadas?\s+completas?'
+    r'|s[eé]rie\s+completa'
+    r'|completas?'
+    r')(?!\w)'
+)
+
+
+def strip_season_descriptors(title: str) -> str:
+    """Drop Portuguese season labels a site writes into a show's original title.
+
+    "Segunda Temporada - Dark Matter" and "Dark Matter - Completa" name the show
+    "Dark Matter"; left in, the label becomes part of the series name in the
+    release title and no client matches it. Returns '' when nothing else is left.
+    """
+    if not title:
+        return ''
+    cleaned = _SEASON_DESCRIPTOR_RE.sub(' ', title)
+    cleaned = re.sub(r'\s*[-–:|]\s*(?=[-–:|]|$)', ' ', cleaned)
+    cleaned = re.sub(r'^\s*[-–:|]\s*', '', cleaned)
+    cleaned = re.sub(r'\s{2,}', ' ', cleaned).strip(' -–:|')
+    # A title that was mostly the label ("A Primeira Temporada") is kept whole.
+    if len(re.sub(r'\W', '', cleaned)) < 3:
+        return ''
+    return cleaned
+
+
 def query_without_year(query: str) -> str:
     """Drop the release year from a query wherever it sits ("Show 2024 S02E08" -> "Show S02E08").
 

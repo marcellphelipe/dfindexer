@@ -4,6 +4,7 @@ import sys
 sys.dont_write_bytecode = True
 
 import asyncio
+import re
 import copy
 import logging
 import threading
@@ -161,6 +162,24 @@ def _store_cached_search(
             copy.deepcopy(torrents or []),
             copy.deepcopy(filter_stats) if filter_stats else None,
         )
+
+
+_TITLE_SEASON_RE = re.compile(r'(?i)(?<![a-z0-9])s(\d{1,3})(?:e\d{1,3}|(?![a-z0-9]))')
+_PAGE_SEASON_RE = re.compile(r'(?i)(?<![a-z0-9])(\d{1,2})(?:[ªºa°])?[-_ ]temporada')
+_PAGE_SEASON_RANGE_RE = re.compile(r'(?i)\d{1,2}[ªºa°]?[-_ ](?:a|ate|até|e)[-_ ]\d{1,2}[ªºa°]?[-_ ]temporadas?')
+
+
+def _duplicate_preference(torrent: Dict) -> Tuple:
+    """Lower sorts first: a page about the torrent's own season, then the URL."""
+    title = str(torrent.get('title_processed') or torrent.get('title') or '')
+    details = str(torrent.get('details') or '')
+    title_season = _TITLE_SEASON_RE.search(title)
+    page_slug = _PAGE_SEASON_RANGE_RE.sub(' ', details)
+    page_seasons = {int(m.group(1)) for m in _PAGE_SEASON_RE.finditer(page_slug)}
+    matches_page = bool(
+        title_season and len(page_seasons) == 1 and int(title_season.group(1)) in page_seasons
+    )
+    return (0 if matches_page else 1, details)
 
 
 class IndexerServiceAsync:
@@ -368,15 +387,27 @@ class IndexerServiceAsync:
 
     @staticmethod
     def _dedupe_by_info_hash(torrents: List[Dict]) -> List[Dict]:
-        seen_hashes = set()
+        """One torrent per info_hash, chosen by a fixed rule rather than page order.
+
+        Sites list the same release on several pages (a complete-series page and
+        a single-season page). Which page the site lists first varies between
+        searches, so first-wins made titles flip. The winner keeps the slot of the
+        first occurrence; see _duplicate_preference for the rule.
+        """
+        position: Dict[str, int] = {}
         deduped: List[Dict] = []
         for torrent in torrents or []:
             info_hash = str(torrent.get('info_hash') or '').strip().lower()
-            if info_hash and len(info_hash) == 40:
-                if info_hash in seen_hashes:
-                    continue
-                seen_hashes.add(info_hash)
-            deduped.append(torrent)
+            if not (info_hash and len(info_hash) == 40):
+                deduped.append(torrent)
+                continue
+            if info_hash not in position:
+                position[info_hash] = len(deduped)
+                deduped.append(torrent)
+                continue
+            current = deduped[position[info_hash]]
+            if _duplicate_preference(torrent) < _duplicate_preference(current):
+                deduped[position[info_hash]] = torrent
         return deduped
 
     get_scraper_info = staticmethod(get_scraper_info)

@@ -50,3 +50,26 @@ def test_series_flag_allows_later_years_without_season_in_query():
     assert filter_urls_by_query_year('dark matter 2024', urls, series=True) == urls[:1]
     assert torrent_year_matches_query('dark matter 2024', '2026', 'Materia Escura 2026', series=True)
     assert not torrent_year_matches_query('dark matter 2024', '2015', 'Dark Matter 2015', series=True)
+
+
+def test_strip_season_descriptors_from_original_title():
+    from utils.text import strip_season_descriptors as strip
+    assert strip('Segunda Temporada - Dark Matter') == 'Dark Matter'
+    assert strip('Dark Matter - Completa') == 'Dark Matter'
+    assert strip('Dark Matter - 2ª Temporada') == 'Dark Matter'
+    assert strip('Arcane - 1ª e 2ª Temporada') == 'Arcane'
+    assert strip('The Last of Us') == 'The Last of Us'
+    assert strip('A Primeira Temporada') == ''
+
+
+def test_duplicate_prefers_page_of_the_torrents_season():
+    from api.indexer_service import IndexerServiceAsync
+    h = 'a' * 40
+    complete = {'info_hash': h, 'title_processed': 'Dark.Matter.S02E08.2015', 'details': 'https://r/dark-matter-torrent/'}
+    season = {'info_hash': h, 'title_processed': 'Dark.Matter.S02E08.2016', 'details': 'https://r/dark-matter-2-temporada-torrent/'}
+    ranged = {'info_hash': h, 'title_processed': 'Dark.Matter.S02E08.2015', 'details': 'https://r/dark-matter-1-ate-3-temporada-imax/'}
+    other = {'info_hash': 'b' * 40, 'title_processed': 'X', 'details': 'https://r/x/'}
+    for order in ([complete, other, season, ranged], [ranged, season, other, complete], [season, complete, ranged, other]):
+        out = IndexerServiceAsync._dedupe_by_info_hash(list(order))
+        assert len(out) == 2
+        assert [t for t in out if t['info_hash'] == h][0] is season

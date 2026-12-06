@@ -353,6 +353,10 @@ class RedeScraper(BaseScraper):
 
         original_el = doc.select_one(SITE.seletores["titulo_original"])
         original_title = original_el.get_text(strip=True) if original_el else ''
+        # The site's "original title" often carries the page's season label
+        # ("Segunda Temporada - Dark Matter", "Dark Matter - Completa").
+        from utils.text import strip_season_descriptors
+        original_title = strip_season_descriptors(original_title) or original_title
         title_translated_processed = title
         if not original_title:
             original_title = title
