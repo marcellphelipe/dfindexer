@@ -663,6 +663,22 @@ def extract_query_year(query: str) -> Optional[str]:
     return None
 
 
+def query_without_year(query: str) -> str:
+    """Drop the release year from a query wherever it sits ("Show 2024 S02E08" -> "Show S02E08").
+
+    Sites index episodes without the series year, so a query carrying it finds nothing.
+    The first word is never treated as a year, so titles like "1917" or "2012" survive.
+    """
+    words = (query or '').split()
+    for i, word in enumerate(words):
+        if i == 0:
+            continue
+        clean = re.sub(r'[^\w]', '', word, flags=re.UNICODE)
+        if clean.isdigit() and len(clean) == 4 and clean.startswith(('19', '20')):
+            return ' '.join(words[:i] + words[i + 1:])
+    return query
+
+
 def extract_query_season(query: str) -> Optional[int]:
     if not query or not str(query).strip():
         return None
@@ -795,20 +811,33 @@ def slug_year_matches_query_year(
     slug_year: str,
     query_year: str,
     tolerance: int = 1,
+    allow_later: bool = False,
 ) -> bool:
     try:
-        return abs(int(slug_year) - int(query_year)) <= tolerance
+        diff = int(slug_year) - int(query_year)
     except (TypeError, ValueError):
         return False
+    # A series query names the premiere year; later seasons are released in later years.
+    if allow_later and diff > 0:
+        return True
+    return abs(diff) <= tolerance
+
+
+def _query_allows_later_years(query: str) -> bool:
+    return extract_query_season(query) is not None
+
+
 
 def filter_urls_by_query_year(
     query: str,
     urls: List[str],
     tolerance: int = 1,
+    series: bool = False,
 ) -> List[str]:
     query_year = extract_query_year(query)
     if not query_year:
         return urls
+    allow_later = series or _query_allows_later_years(query)
     filtered = []
     for url in urls:
         slug = _normalize_url_slug_for_year(url)
@@ -816,7 +845,7 @@ def filter_urls_by_query_year(
         if not years:
             filtered.append(url)
             continue
-        if any(slug_year_matches_query_year(y, query_year, tolerance) for y in years):
+        if any(slug_year_matches_query_year(y, query_year, tolerance, allow_later) for y in years):
             filtered.append(url)
     return filtered
 
@@ -825,6 +854,7 @@ def torrent_year_matches_query(
     year_field,
     *texts: str,
     tolerance: int = 1,
+    series: bool = False,
 ) -> bool:
     """False only when the query names a year and the release clearly belongs to another one.
 
@@ -841,7 +871,8 @@ def torrent_year_matches_query(
         years |= extract_years_from_text(str(text or ''))
     if not years:
         return True
-    return any(slug_year_matches_query_year(y, query_year, tolerance) for y in years)
+    allow_later = series or _query_allows_later_years(query)
+    return any(slug_year_matches_query_year(y, query_year, tolerance, allow_later) for y in years)
 
 
 def _query_word_spans_title_words(title_normalized: str, query_word: str) -> bool:

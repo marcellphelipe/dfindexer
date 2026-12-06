@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 
 class QueryFilter:
     @staticmethod
-    def create_filter(query: str) -> Callable[[Dict], bool]:
+    def create_filter(query: str, series: bool = False) -> Callable[[Dict], bool]:
         if not query:
             return lambda t: True
 
@@ -42,6 +42,7 @@ class QueryFilter:
                 title_processed,
                 original_title,
                 tolerance=Config.QUERY_YEAR_LINK_TOLERANCE,
+                series=series,
             ):
                 logger.debug(f"Resultado Rejeitado (ano): Query='{query[:50]}' | Title='{title_processed[:60]}' | Year='{torrent.get('year')}'")
                 return False

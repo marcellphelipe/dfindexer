@@ -205,16 +205,10 @@ class TorrentclawScraper(BaseScraper):
         self._api_result_titles = {}
 
         variations = [query]
-        query_words = query.split()
-        if (
-            len(query_words) >= 2
-            and query_words[-1].isdigit()
-            and len(query_words[-1]) == 4
-            and query_words[-1][:2] in ('19', '20')
-        ):
-            without_year = ' '.join(query_words[:-1])
-            if without_year not in variations:
-                variations.append(without_year)
+        from utils.text import query_without_year
+        without_year = query_without_year(query)
+        if without_year not in variations:
+            variations.append(without_year)
 
         extra = self._query_api_filters(query)
         for variation in variations:

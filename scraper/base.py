@@ -670,7 +670,7 @@ class BaseScraper(ABC):
     def _search_variations(self, query: str) -> List[str]:
         from urllib.parse import urljoin, quote
         from utils.text import STOP_WORDS
-        from utils.text import strip_stop_words_keep_season
+        from utils.text import strip_stop_words_keep_season, query_without_year
 
         links = []
         seen_urls = set()
@@ -682,10 +682,9 @@ class BaseScraper(ABC):
 
         query_words = query.split()
 
-        if len(query_words) >= 2 and query_words[-1].isdigit() and len(query_words[-1]) == 4 and query_words[-1][:2] in ('19', '20'):
-            without_year = ' '.join(query_words[:-1])
-            if without_year not in variations:
-                variations.append(without_year)
+        without_year = query_without_year(query)
+        if without_year not in variations:
+            variations.append(without_year)
 
         if len(query_words) > 1 and len(query_words) < 3:
             first_word = query_words[0].lower()
@@ -811,6 +810,7 @@ class BaseScraper(ABC):
             query,
             links,
             tolerance=Config.QUERY_YEAR_LINK_TOLERANCE,
+            series=getattr(self, 'series_search', False),
         )
         scraper_name = getattr(self, 'DISPLAY_NAME', '') or getattr(self, 'SCRAPER_TYPE', 'UNKNOWN')
         if links_before != len(filtered):

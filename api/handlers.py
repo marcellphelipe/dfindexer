@@ -80,8 +80,11 @@ def parse_request_params(req: Request) -> Dict[str, Any]:
         except (ValueError, TypeError):
             max_results = None
 
+    season = (req.args.get('season') or '').strip()
+
     return {
         'query': query,
+        'series': season.isdigit(),
         'page': page,
         'filter_results': filter_results,
         'use_flaresolverr': use_flaresolverr,
@@ -299,6 +302,7 @@ def _run_single_scraper(
                 use_flaresolverr,
                 filter_results,
                 max_results=max_results,
+                series=params.get('series', False),
             )
         )
     return run_async(
@@ -345,6 +349,7 @@ def _run_all_scrapers(
             max_results,
             page_mode=not has_query,
             is_prowlarr_test=is_prowlarr_test,
+            series=params.get('series', False),
         )
     )
 
@@ -429,6 +434,7 @@ def indexer_handler(site_name: str = None):
                     use_flaresolverr,
                     params['filter_results'],
                     params['max_results'],
+                    params.get('series', False),
                 )
                 if outcome['pending']:
                     if outcome['just_started']:

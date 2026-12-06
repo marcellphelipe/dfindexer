@@ -112,8 +112,10 @@ def _search_cache_key(
     use_flaresolverr: bool,
     filter_results: bool,
     max_results: Optional[int],
+    series: bool = False,
 ) -> Tuple:
     return (
+        bool(series),
         (scraper_type or '').lower().strip(),
         _normalize_search_query(query),
         bool(use_flaresolverr),
@@ -172,16 +174,17 @@ class IndexerServiceAsync:
         query: str,
         use_flaresolverr: bool = False,
         filter_results: bool = False,
-        max_results: Optional[int] = None
+        max_results: Optional[int] = None,
+        series: bool = False,
     ) -> tuple[List[Dict], Optional[Dict]]:
         ttl = getattr(Config, 'SEARCH_RESULT_CACHE_TTL', 0) or 0
         if ttl <= 0 or not (query or '').strip():
             return await self._search_uncached(
-                scraper_type, query, use_flaresolverr, filter_results, max_results
+                scraper_type, query, use_flaresolverr, filter_results, max_results, series
             )
 
         key = _search_cache_key(
-            scraper_type, query, use_flaresolverr, filter_results, max_results
+            scraper_type, query, use_flaresolverr, filter_results, max_results, series
         )
         cached = _get_cached_search(key)
         if cached is not None:
@@ -219,7 +222,7 @@ class IndexerServiceAsync:
 
         try:
             result = await self._search_uncached(
-                scraper_type, query, use_flaresolverr, filter_results, max_results
+                scraper_type, query, use_flaresolverr, filter_results, max_results, series
             )
             _store_cached_search(key, result[0], result[1])
             if not inflight.done():
@@ -240,14 +243,17 @@ class IndexerServiceAsync:
         query: str,
         use_flaresolverr: bool = False,
         filter_results: bool = False,
-        max_results: Optional[int] = None
+        max_results: Optional[int] = None,
+        series: bool = False,
     ) -> tuple[List[Dict], Optional[Dict]]:
         scraper = create_scraper(scraper_type, use_flaresolverr=use_flaresolverr)
+        # A TV search names the premiere year; later seasons carry later years.
+        scraper.series_search = series
 
         try:
             filter_func = None
             if filter_results and query:
-                filter_func = QueryFilter.create_filter(query)
+                filter_func = QueryFilter.create_filter(query, series=series)
 
             torrents = await asyncio.to_thread(
                 scraper.search,
@@ -426,9 +432,10 @@ def poll_search(
     use_flaresolverr: bool,
     filter_results: bool,
     max_results: Optional[int],
+    series: bool = False,
 ) -> Dict[str, object]:
     key = _search_cache_key(
-        scraper_type, query, use_flaresolverr, filter_results, max_results
+        scraper_type, query, use_flaresolverr, filter_results, max_results, series
     )
     cached = _get_cached_search(key)
     if cached is not None:
@@ -450,6 +457,7 @@ def poll_search(
                     use_flaresolverr,
                     filter_results,
                     max_results,
+                    series,
                 ),
                 _get_async_loop(),
             )
@@ -477,6 +485,7 @@ async def fetch_all_scrapers_index(
     max_results: Optional[int],
     page_mode: bool,
     is_prowlarr_test: bool,
+    series: bool = False,
 ) -> Tuple[List[Dict], List[Optional[Dict]], List[Tuple[str, List[Dict], Optional[Dict]]]]:
     types_info = available_scraper_types()
     max_conc = getattr(Config, 'ALL_SCRAPERS_MAX_CONCURRENT', 4) or 1
@@ -494,7 +503,8 @@ async def fetch_all_scrapers_index(
                     )
                 else:
                     t, s = await svc.search(
-                        st, query, use_flaresolverr, filter_results, max_results=max_results
+                        st, query, use_flaresolverr, filter_results, max_results=max_results,
+                        series=series,
                     )
         except Exception as e:
             logger.warning('[TODOS] Erro ao buscar em [%s]: %s', st, e)

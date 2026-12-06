@@ -76,15 +76,8 @@ class BludvScraper(BaseScraper):
 
     @staticmethod
     def _query_without_year(query: str) -> str:
-        words = query.split()
-        if (
-            len(words) >= 2
-            and words[-1].isdigit()
-            and len(words[-1]) == 4
-            and words[-1][:2] in ('19', '20')
-        ):
-            return ' '.join(words[:-1])
-        return query
+        from utils.text import query_without_year
+        return query_without_year(query)
 
     def _build_search_query_variations(self, query: str) -> List[str]:
         variations: List[str] = []
